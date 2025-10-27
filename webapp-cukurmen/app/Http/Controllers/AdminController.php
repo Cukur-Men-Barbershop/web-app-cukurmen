@@ -591,6 +591,109 @@ class AdminController extends Controller
         return view('admin.dashboard.tab-admin.report');
     }
 
+    public function exportReportToExcel(Request $request)
+    {
+        // Get the report date and type from the request, default to today and daily
+        $date = $request->query('date', date('Y-m-d'));
+        $reportType = $request->query('report_type', 'Harian'); // 'Harian' or 'Bulanan' from the UI
+
+        // For now, we'll focus on daily report based on the selected date
+        // If needed, we can expand this to support monthly reports
+
+        // Get the same data used in the dashboard
+        $summary = [
+            'total' => Booking::where('booking_date', $date)->count(),
+            'online' => Booking::where('booking_date', $date)
+                              ->where('payment_method', '!=', 'Walk-in')
+                              ->count(),
+            'walkIn' => Booking::where('booking_date', $date)
+                               ->where('payment_method', 'Walk-in')
+                               ->count(),
+            'menunggu' => Booking::where('booking_date', $date)
+                                 ->where('status', 'pending')
+                                 ->count(),
+            'checkIn' => Booking::where('booking_date', $date)
+                                ->where('status', 'confirmed')
+                                ->count(),
+            'cukur' => Booking::where('booking_date', $date)
+                              ->where('status', 'in_progress')
+                              ->count(),
+            'selesai' => Booking::where('booking_date', $date)
+                                ->where('status', 'completed')
+                                ->count(),
+        ];
+
+        // Get completed bookings to calculate revenue
+        $completedBookings = Booking::where('booking_date', $date)
+                                   ->where('status', 'completed')
+                                   ->with(['barber', 'service'])
+                                   ->get();
+
+        $totalRevenue = $completedBookings->sum('total_price');
+
+        // Calculate revenue by barber
+        $revenueByBarber = [];
+        foreach ($completedBookings as $booking) {
+            $barberName = $booking->barber ? $booking->barber->name : 'Unknown Barber';
+            if (!isset($revenueByBarber[$barberName])) {
+                $revenueByBarber[$barberName] = [
+                    'bookingCount' => 0,
+                    'revenue' => 0
+                ];
+            }
+            $revenueByBarber[$barberName]['bookingCount']++;
+            $revenueByBarber[$barberName]['revenue'] += $booking->total_price;
+        }
+
+        // Calculate revenue by service
+        $revenueByService = [];
+        foreach ($completedBookings as $booking) {
+            $serviceName = $booking->service ? $booking->service->name : 'Unknown Service';
+            if (!isset($revenueByService[$serviceName])) {
+                $revenueByService[$serviceName] = [
+                    'bookingCount' => 0,
+                    'revenue' => 0
+                ];
+            }
+            $revenueByService[$serviceName]['bookingCount']++;
+            $revenueByService[$serviceName]['revenue'] += $booking->total_price;
+        }
+
+        // Generate CSV content
+        $csvContent = "Laporan Booking - Tanggal: " . $date . "\n";
+        $csvContent .= "\n";
+        $csvContent .= "Statistik Umum:\n";
+        $csvContent .= "Total Booking," . $summary['total'] . "\n";
+        $csvContent .= "Online," . $summary['online'] . "\n";
+        $csvContent .= "Walk-in," . $summary['walkIn'] . "\n";
+        $csvContent .= "Menunggu," . $summary['menunggu'] . "\n";
+        $csvContent .= "Check-in," . $summary['checkIn'] . "\n";
+        $csvContent .= "Cukur," . $summary['cukur'] . "\n";
+        $csvContent .= "Selesai," . $summary['selesai'] . "\n";
+        $csvContent .= "Total Revenue,\"Rp " . number_format($totalRevenue, 0, ',', '.') . "\"\n";
+        $csvContent .= "\n";
+        $csvContent .= "Performa Barber:\n";
+        $csvContent .= "Barber,Booking Count,Revenue\n";
+        foreach ($revenueByBarber as $barberName => $data) {
+            $csvContent .= "\"" . $barberName . "\"," . $data['bookingCount'] . ",\"Rp " . number_format($data['revenue'], 0, ',', '.') . "\"\n";
+        }
+        $csvContent .= "\n";
+        $csvContent .= "Performa Layanan:\n";
+        $csvContent .= "Layanan,Booking Count,Revenue\n";
+        foreach ($revenueByService as $serviceName => $data) {
+            $csvContent .= "\"" . $serviceName . "\"," . $data['bookingCount'] . ",\"Rp " . number_format($data['revenue'], 0, ',', '.') . "\"\n";
+        }
+
+        // Set headers for CSV download
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="laporan_booking_' . $date . '.csv"',
+            'Pragma' => 'no-cache',
+        ];
+
+        return response($csvContent, 200, $headers);
+    }
+
     public function showProducts()
     {
         
