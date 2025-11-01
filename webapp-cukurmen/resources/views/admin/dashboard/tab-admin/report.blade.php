@@ -172,6 +172,15 @@ document.addEventListener('DOMContentLoaded', function() {
         loadReportData();
     });
     
+    // Event listener untuk export excel button
+    document.getElementById('exportExcelButton').addEventListener('click', function() {
+        const reportType = document.getElementById('tipe-laporan').value;
+        const reportDate = document.getElementById('tanggal-laporan').value;
+        
+        // Redirect ke route untuk export excel dengan parameter
+        window.location.href = `/admin/reports/export/excel?report_type=${reportType}&date=${reportDate}`;
+    });
+    
     // Event listener untuk report tabs
     const reportTabs = document.querySelectorAll('#reportTabs button');
     reportTabs.forEach(tab => {

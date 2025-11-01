@@ -45,6 +45,7 @@ Route::middleware(['isAdmin'])->prefix('admin')->name('admin.')->group(function 
     Route::get('/walkin', [AdminController::class, 'showWalkIn'])->name('walkin');
     Route::get('/schedule', [AdminController::class, 'showSchedule'])->name('schedule');
     Route::get('/report', [AdminController::class, 'showReport'])->name('report');
+    Route::get('/reports/export/excel', [AdminController::class, 'exportReportToExcel'])->name('reports.export.excel');
     
     // Products and services
     Route::get('/products', [AdminController::class, 'showProducts'])->name('products');
